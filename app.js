@@ -8,7 +8,7 @@ const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
 };
-const BUILD = "202611282012"; // stamped by deploy.sh
+const BUILD = "202611290136"; // stamped by deploy.sh
 const params = new URLSearchParams(location.search);
 const SIM = params.has("sim");
 const SIM_KMH = Number(params.get("kmh")) || 110;
@@ -59,11 +59,15 @@ const settings = { avoidTolls: false, avoidMotorways: false, beep: false, tilt: 
 const REFRESH_MS = (Number(params.get("refresh")) || 150) * 1000; // how often a drive re-checks traffic
 
 // ---------- voice ----------
+// say = message box on screen + voice. speak = voice only, for things the top bar or the camera pill already shows.
 function say(text) {
   $("toast").textContent = text;
   $("toast").hidden = false;
   clearTimeout(say.t);
   say.t = setTimeout(() => ($("toast").hidden = true), 6000);
+  speak(text);
+}
+function speak(text) {
   if (!state.voice || !("speechSynthesis" in window)) return;
   if (speechSynthesis.pending) speechSynthesis.cancel(); // never let old warnings queue up behind new ones
   const u = new SpeechSynthesisUtterance(text);
@@ -457,8 +461,8 @@ function checkCameras(now) {
   document.body.classList.toggle("over", over);
   const stage = state.alerts.check(hit, now);
   if (!settings.camVoice) return; // the pill on screen is the warning; speech only when switched on in the Menu
-  if (stage === "far") say(`${hit.camera.light ? "Red light camera" : "Speed camera"} ahead, ${sayDist(hit.dist)}.${limit ? ` Limit ${limit}.` : ""}`);
-  if (stage === "near") say(over ? `${what}. Slow down, limit ${limit}.` : `${what}, ${sayDist(hit.dist)}.`);
+  if (stage === "far") speak(`${hit.camera.light ? "Red light camera" : "Speed camera"} ahead, ${sayDist(hit.dist)}.${limit ? ` Limit ${limit}.` : ""}`);
+  if (stage === "near") speak(over ? `${what}. Slow down, limit ${limit}.` : `${what}, ${sayDist(hit.dist)}.`);
 }
 
 // ---------- sound ----------
@@ -678,7 +682,7 @@ function go(resumed) {
   setFollow(true);
   map.setPadding(navPadding());
   map.setZoom(driveZoom());
-  say(resumed ? `Route resumed. Arriving ${arriveAt(s.secs)}.` : `Route to ${state.route.dest.name}. ${Math.round(s.secs / 60)} minutes, arriving ${arriveAt(s.secs)}.`);
+  speak(resumed ? `Route resumed. Arriving ${arriveAt(s.secs)}.` : `Route to ${state.route.dest.name}. ${Math.round(s.secs / 60)} minutes, arriving ${arriveAt(s.secs)}.`);
   loadIncidents(state.route, 0);
   saveSession();
 }
@@ -786,7 +790,7 @@ async function guide(now) {
       if (state.drive !== drive) return;
       adopt(fresh, drive);
       drive.reroutes++;
-      say("Rerouting.");
+      speak("Rerouting.");
     } catch { /* keep the old route; the next fix will try again after the 15 s gap */ }
     return;
   }
@@ -815,10 +819,10 @@ async function guide(now) {
   const id = next.offset;
   if (next.toGo <= 70 && !drive.spoken.has(`${id}:now`)) {
     drive.spoken.add(`${id}:now`).add(`${id}:soon`);
-    say(then ? `${next.message}, then ${then.message.charAt(0).toLowerCase()}${then.message.slice(1)}` : next.message);
+    speak(then ? `${next.message}, then ${then.message.charAt(0).toLowerCase()}${then.message.slice(1)}` : next.message);
   } else if (next.toGo <= 450 && next.toGo > 120 && !drive.spoken.has(`${id}:soon`)) {
     drive.spoken.add(`${id}:soon`);
-    say(`In ${sayDist(next.toGo)}, ${next.message.charAt(0).toLowerCase()}${next.message.slice(1)}`);
+    speak(`In ${sayDist(next.toGo)}, ${next.message.charAt(0).toLowerCase()}${next.message.slice(1)}`);
   }
 }
 
